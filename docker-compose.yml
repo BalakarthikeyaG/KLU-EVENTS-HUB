@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: klu_events_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: klu_events_hub
+      POSTGRES_USER: klu_admin
+      POSTGRES_PASSWORD: change_me_strong_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klu_admin -d klu_events_hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+

@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+*.env
+backend/.env
+frontend/.env
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local uploads, backups, databases & dev email outbox
+backend/uploads/
+backend/private_uploads/
+backend/dev_outbox/
+backend/backups/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+.DS_Store
+Thumbs.db
