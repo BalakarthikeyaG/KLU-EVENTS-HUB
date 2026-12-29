@@ -19,7 +19,7 @@ from app.models import (
     User,
 )
 from app.permissions import ALL_ADMIN_PERMISSIONS
-from app.security import hash_password
+from app.security import hash_password, verify_password
 from app.validators import slugify
 
 logger = logging.getLogger(__name__)
@@ -67,28 +67,48 @@ def seed_database(db: Session) -> None:
 
     # 3. Initial Primary Administrator (configured via env vars)
     admin_email = settings.INITIAL_ADMIN_EMAIL.strip().lower()
-    existing_admin = db.query(User).filter(User.email == admin_email).first()
-    if not existing_admin:
-        admin_user = User(
-            role_id=role_map[RoleName.ADMIN.value].id,
-            full_name=settings.INITIAL_ADMIN_NAME,
-            email=admin_email,
-            password_hash=hash_password(settings.INITIAL_ADMIN_PASSWORD),
-            is_active=True,
-            is_activated=True,
-            is_suspended=False,
-        )
-        db.add(admin_user)
-        db.flush()
-        db.add(
-            Administrator(
-                user_id=admin_user.id,
-                is_super_admin=True,
-                permissions=list(ALL_ADMIN_PERMISSIONS),
-                title="Primary Administrator",
+    primary_admin = db.query(Administrator).filter(Administrator.is_super_admin.is_(True)).first()
+    if primary_admin and primary_admin.user:
+        admin_user = primary_admin.user
+        changed = False
+        if admin_user.email != admin_email and not db.query(User).filter(User.email == admin_email).first():
+            admin_user.email = admin_email
+            changed = True
+        if admin_user.full_name != settings.INITIAL_ADMIN_NAME:
+            admin_user.full_name = settings.INITIAL_ADMIN_NAME
+            changed = True
+        if not verify_password(settings.INITIAL_ADMIN_PASSWORD, admin_user.password_hash):
+            admin_user.password_hash = hash_password(settings.INITIAL_ADMIN_PASSWORD)
+            admin_user.token_version += 1
+            changed = True
+        admin_user.is_active = True
+        admin_user.is_activated = True
+        admin_user.is_suspended = False
+        if changed:
+            logger.info("Synced primary admin account from env: %s", admin_user.email)
+    else:
+        existing_admin = db.query(User).filter(User.email == admin_email).first()
+        if not existing_admin:
+            admin_user = User(
+                role_id=role_map[RoleName.ADMIN.value].id,
+                full_name=settings.INITIAL_ADMIN_NAME,
+                email=admin_email,
+                password_hash=hash_password(settings.INITIAL_ADMIN_PASSWORD),
+                is_active=True,
+                is_activated=True,
+                is_suspended=False,
             )
-        )
-        logger.info("Seeded initial primary admin account: %s", admin_email)
+            db.add(admin_user)
+            db.flush()
+            db.add(
+                Administrator(
+                    user_id=admin_user.id,
+                    is_super_admin=True,
+                    permissions=list(ALL_ADMIN_PERMISSIONS),
+                    title="Primary Administrator",
+                )
+            )
+            logger.info("Seeded initial primary admin account: %s", admin_email)
 
     db.commit()
 
